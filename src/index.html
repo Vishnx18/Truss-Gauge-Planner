@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truss Gauge Planner · Engineering 365</title><style>/*style*/</style>
+<header><b>△ &nbsp; Truss Gauge Planner</b><small>ENGINEERING 365 &nbsp; / &nbsp; 003</small><button id="save">Export JSON ↓</button></header>
+<main>
+<div class="intro"><div><small>STATIC STRAIN &nbsp; / &nbsp; SENSOR DESIGN</small>
+<h1>Which gauges can you afford to lose?</h1>
+<p>Locate a single stiffness loss despite an unknown common offset. Synthetic 3D cantilever · 14 candidate sites · 13 model states.</p></div></div>
+<section><label>Gauge budget <output id="num"></output><input id="count" type="range" min="3" max="8" value="5"></label>
+<label>Placement<select id="mode"><option value="optimal">Allow one failure</option><option value="nominal">Optimize intact</option></select></label>
+<label>Gauge offline<select id="drop"></select></label>
+<label>Noise bound <output id="eps"></output><input id="noise" type="range" min="0" max="2" step=".01" value=".6"></label></section>
+<div id="message" role="status">Solving the truss…</div>
+<div class="grid">
+<article class="scene"><small>01 &nbsp; / &nbsp; INSTRUMENT MAP</small><h2 id="layout"></h2>
+<svg id="map" viewBox="0 0 640 272" role="img" aria-label="Projected analytical truss and selected member IDs"></svg>
+<div class="legend"><span>● Active gauge</span> <span>× Offline</span> <span>○ Available</span></div>
+</article>
+<article><small>02 &nbsp; / &nbsp; WORST SINGLE LOSS</small><h2>First ambiguity · µε</h2><div id="chart"></div><p id="summary"></p><p id="work"></p></article>
+</div>
+<article><small>03 &nbsp; / &nbsp; LIMITING PAIR FOR SELECTED OUTAGE</small><h2 id="pair"></h2>
+<p id="help"></p>
+<div class="scroll"><table><thead><tr><th>Gauge</th><th>A</th><th>B + offset</th><th>Shared reading</th><th>|Error|</th></tr></thead><tbody id="rows"></tbody></table></div>
+</article>
+<footer>Simulated values in microstrain (µε). Discrete 20% and 40% modulus loss only. Known loads and outage. No field validation or safety rating. AI-assisted implementation.</footer>
+</main><script type="module">/*script*/</script></html>

@@ -1,0 +1,375 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truss Gauge Planner · Engineering 365</title><style>*{box-sizing:border-box}body{margin:0;background:#edf2f6;color:#163247;font:15px/1.5 system-ui,sans-serif}header{background:#10293b;color:white;padding:17px 5%;display:flex;align-items:center;gap:18px;flex-wrap:wrap}b{font-size:19px}small{font:600 12px monospace;letter-spacing:1.4px;color:#00756c}header small,.scene small{color:#77ddce}button,select{border:1px solid #bacad3;border-radius:7px;background:white;color:inherit;padding:10px;font:inherit}button{margin-left:auto;background:#8ce8da;color:#10293b;border:none;font-weight:650;cursor:pointer}
+main{width:min(1120px,93%);margin:30px auto}h1,h2{letter-spacing:-.04em;margin:7px 0;line-height:1.18}h1{font-size:clamp(28px,4vw,43px)}h2{font-size:21px}p,footer{color:#496273;margin:10px 0 18px}section,.grid{display:grid;gap:16px}section,article{background:white;border-radius:14px;padding:22px;border:1px solid #dbe3e9}section{grid-template-columns:repeat(4,1fr)}label{font-weight:600}input,select{width:100%;display:block;margin-top:8px}input{height:30px;accent-color:#00756c}output{float:right;color:#00756c;font-variant-numeric:tabular-nums}
+#message{margin:15px 0;padding:13px 18px;font-weight:600;border-radius:8px;background:#d1eee7;color:#06554f}#message.warn{color:#843807;background:#ffe8cb}.grid{grid-template-columns:1.65fr 1fr;margin-bottom:16px}.scene{background:#10293b;color:#fff}.legend{color:#62efcc;display:flex;gap:16px;flex-wrap:wrap}.legend span:nth-child(2){color:#ffab68}.legend span:last-child{color:#bbccda}svg{width:100%}#chart{margin:26px 0}#chart strong{float:right}i{display:block;background:#e6eef3;margin:7px 0 16px;border-radius:5px}i div{height:11px;background:#008775;border-radius:5px}i:last-child div{background:#5376a5}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:8px;text-align:right;border-bottom:1px solid #deeaee}th{background:#eef4f7}td:first-child,th:first-child{text-align:left}.scroll{overflow:auto}article,label{min-width:0}footer{font-size:13px;margin:20px 0}
+@media(max-width:850px){section{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}header small{display:none}}@media(max-width:540px){section{grid-template-columns:1fr}header{gap:5px;padding:12px 3%}b{font-size:16px}button{font-size:12px}article{padding:14px}td,th{padding:5px;font-size:12px}.legend{font-size:12px;gap:10px}main{margin-top:16px}}
+</style>
+<header><b>△ &nbsp; Truss Gauge Planner</b><small>ENGINEERING 365 &nbsp; / &nbsp; 003</small><button id="save">Export JSON ↓</button></header>
+<main>
+<div class="intro"><div><small>STATIC STRAIN &nbsp; / &nbsp; SENSOR DESIGN</small>
+<h1>Which gauges can you afford to lose?</h1>
+<p>Locate a single stiffness loss despite an unknown common offset. Synthetic 3D cantilever · 14 candidate sites · 13 model states.</p></div></div>
+<section><label>Gauge budget <output id="num"></output><input id="count" type="range" min="3" max="8" value="5"></label>
+<label>Placement<select id="mode"><option value="optimal">Allow one failure</option><option value="nominal">Optimize intact</option></select></label>
+<label>Gauge offline<select id="drop"></select></label>
+<label>Noise bound <output id="eps"></output><input id="noise" type="range" min="0" max="2" step=".01" value=".6"></label></section>
+<div id="message" role="status">Solving the truss…</div>
+<div class="grid">
+<article class="scene"><small>01 &nbsp; / &nbsp; INSTRUMENT MAP</small><h2 id="layout"></h2>
+<svg id="map" viewBox="0 0 640 272" role="img" aria-label="Projected analytical truss and selected member IDs"></svg>
+<div class="legend"><span>● Active gauge</span> <span>× Offline</span> <span>○ Available</span></div>
+</article>
+<article><small>02 &nbsp; / &nbsp; WORST SINGLE LOSS</small><h2>First ambiguity · µε</h2><div id="chart"></div><p id="summary"></p><p id="work"></p></article>
+</div>
+<article><small>03 &nbsp; / &nbsp; LIMITING PAIR FOR SELECTED OUTAGE</small><h2 id="pair"></h2>
+<p id="help"></p>
+<div class="scroll"><table><thead><tr><th>Gauge</th><th>A</th><th>B + offset</th><th>Shared reading</th><th>|Error|</th></tr></thead><tbody id="rows"></tbody></table></div>
+</article>
+<footer>Simulated values in microstrain (µε). Discrete 20% and 40% modulus loss only. Known loads and outage. No field validation or safety rating. AI-assisted implementation.</footer>
+</main><script type="module">const bridge={"nodes":[[0,-1,0],[0,1,0],[0,1,2],[0,-1,2],[2,-1,0],[2,1,0],[2,1,2],[2,-1,2],[4,-1,0],[4,1,0],[4,1,2],[4,-1,2],[6,-1,0],[6,1,0],[6,1,2],[6,-1,2],[8,-1,0],[8,1,0],[8,1,2],[8,-1,2],[10,-1,0],[10,1,0],[10,1,2],[10,-1,2]],"bars":[[0,1,1],[1,2,1],[2,3,1],[3,0,1],[0,2,1],[4,5,1],[0,4,0],[0,5,1],[1,4,1],[5,6,1],[1,5,0],[1,6,1],[2,5,1],[6,7,1],[2,6,0],[2,7,1],[3,6,1],[7,4,1],[3,7,0],[3,4,1],[0,7,1],[4,6,1],[8,9,1],[4,8,0],[4,9,1],[5,8,1],[9,10,1],[5,9,0],[5,10,1],[6,9,1],[10,11,1],[6,10,0],[6,11,1],[7,10,1],[11,8,1],[7,11,0],[7,8,1],[4,11,1],[8,10,1],[12,13,1],[8,12,0],[8,13,1],[9,12,1],[13,14,1],[9,13,0],[9,14,1],[10,13,1],[14,15,1],[10,14,0],[10,15,1],[11,14,1],[15,12,1],[11,15,0],[11,12,1],[8,15,1],[12,14,1],[16,17,1],[12,16,0],[12,17,1],[13,16,1],[17,18,1],[13,17,0],[13,18,1],[14,17,1],[18,19,1],[14,18,0],[14,19,1],[15,18,1],[19,16,1],[15,19,0],[15,16,1],[12,19,1],[16,18,1],[20,21,1],[16,20,0],[16,21,1],[17,20,1],[21,22,1],[17,21,0],[17,22,1],[18,21,1],[22,23,1],[18,22,0],[18,23,1],[19,22,1],[23,20,1],[19,23,0],[19,20,1],[16,23,1],[20,22,1]],"materials":[{"E":200000000000,"area":0.002,"yield":250000000},{"E":200000000000,"area":0.001,"yield":250000000}],"fixed":[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2],[3,0],[3,1],[3,2]],"loads":[[20,0,0,-18000],[21,0,0,-12000]]};
+const study={"sites":[6,10,14,18,23,27,31,35,40,44,48,52,57,61],"faults":[6,14,23,35,44,52],"loss":[0.2,0.4],"count":5};
+/** @typedef {{nodes:number[][],bars:number[][],materials:{E:number,area:number,yield:number}[],fixed:number[][],loads:number[][]}} Model */
+const check = (condition, message) => {
+  if (!condition) throw new RangeError(message);
+};
+const finite = Number.isFinite;
+const indexIn = (i, n) => Number.isInteger(i) && i >= 0 && i < n;
+const vector = n => new Float64Array(n);
+const norm = a => Math.hypot(...a);
+const dot = (a,b) => a.reduce((s,x,i) => s + x*b[i], 0);
+
+function validate(m) {
+  for (const [key,min,max] of [
+    ['nodes',2,1000], ['bars',1,8000], ['materials',1,8000],
+    ['loads',0,8000], ['fixed',0,3000]
+  ]) {
+    const list = m?.[key];
+    check(Array.isArray(list) && list.length>=min && list.length<=max,
+          key+' requires '+min+' to '+max+' entries');
+  }
+  const id = i => indexIn(i,m.nodes.length);
+  const tuple = (a,n) => Array.isArray(a) && a.length===n && a.every(finite);
+  m.nodes.forEach((a,i) => check(tuple(a,3) && a.every(x=>Math.abs(x)<=1e8),'Invalid XYZ at node '+i));
+  m.materials.forEach((a,i) => check(a && [a.E,a.area,a.yield].every(v =>
+    finite(v) && v>=1e-16 && v<=1e16),'Invalid E, area or yield at material '+i));
+  m.fixed.forEach(a=>check(tuple(a,2) && id(a[0]) && indexIn(a[1],3),'Invalid restraint [node,axis]'));
+  m.loads.forEach(a=>check(tuple(a,4) && id(a[0]) && a.every(x=>Math.abs(x)<=1e18),'Invalid load [node,Fx,Fy,Fz]'));
+  m.bars.forEach((a,i)=>check(tuple(a,3) && id(a[0]) && id(a[1]) &&
+    indexIn(a[2],m.materials.length),'Invalid connectivity at member '+i));
+}
+
+/** Rank-one representation of T^T k_local T. */
+function element(m,[i,j,t]) {
+  const delta = m.nodes[j].map((x,k)=>x-m.nodes[i][k]);
+  const length = norm(delta);
+  check(length>1e-10,'Zero or very short member '+i+'–'+j);
+  const n = delta.map(v=>v/length);
+  const mat = m.materials[t];
+  return {length,mat, k:mat.E*mat.area/length,
+    b:[...n.map(v=>-v),...n], dof:[3*i,3*i+1,3*i+2,3*j,3*j+1,3*j+2]};
+}
+
+/** @param {Model} m */
+function assemble(m) {
+  validate(m);
+  const size = 3*m.nodes.length;
+  const K = Array.from({length:size},()=>new Map());
+  const F = vector(size);
+  for (const [i,...f] of m.loads) f.forEach((v,k)=>F[3*i+k]+=v);
+  const locked = new Set(m.fixed.map(([i,k])=>3*i+k));
+  const free = K.map((_,i)=>i).filter(i=>!locked.has(i));
+  const elements = m.bars.map(bar=>element(m,bar));
+  for (const {k,b,dof} of elements) {
+    for (let a=0;a<6;a++) for (let c=a;c<6;c++) {
+      const i=dof[a], j=dof[c], v=k*b[a]*b[c];
+      if (!v) continue;
+      const sum=(K[i].get(j)??0)+v;
+      K[i].set(j,sum);
+      if (i!==j) K[j].set(i,sum);
+    }
+  }
+  return {K,F,free,elements};
+}
+
+// Symmetric diagonal equilibration followed by sparse LDLᵀ elimination.
+// Each map stores the active upper row, then the corresponding column of L.
+function factorSolve(system) {
+  return factorize(system)(system.F);
+}
+
+function factorize({K,free}) {
+  const idx = new Map(free.map((v,i)=>[v,i]));
+  const singular = i=>'Singular or nearly singular model near node '+
+    Math.floor(free[i]/3)+' axis '+'XYZ'[free[i]%3]+'. Check bracing and restraints.';
+  const d = free.map((v,i)=>{
+    const a=K[v].get(v);
+    check(a>0,singular(i));
+    return Math.sqrt(a);
+  });
+  const A = free.map((v,i)=>{
+    const row=new Map();
+    for (const [w,val] of K[v]) {
+      const j=idx.get(w);
+      if (j>=i && val) row.set(j,val/d[i]/d[j]);
+    }
+    return row;
+  });
+  const pivots=vector(free.length);
+  let minPivot=1, fill=0, work=0;
+  for (let i=0;i<A.length;i++) {
+    const row=A[i], p=row.get(i);
+    check(p>1e-12 && finite(p),singular(i));
+    minPivot=Math.min(minPivot,p);
+    row.delete(i);
+    fill+=row.size;
+    work+=row.size**2;
+    check(work<=4e7,'Excessive factor fill. Reorder nodes or use a smaller model.');
+    for (const [j,a] of row) {
+      const l=a/p;
+
+      for (const [k,b] of row) if (k>=j) A[j].set(k,(A[j].get(k)??0)-l*b);
+    }
+    pivots[i]=p;
+    for (const [j,a] of row) row.set(j,a/p);
+  }
+  return function substitute(F) {
+    check(F?.length===K.length && F.every(finite),'Invalid right-hand side');
+    const y=free.map((v,i)=>F[v]/d[i]);
+    for (let i=0;i<A.length;i++) {
+      for (const [j,l] of A[i]) y[j]-=l*y[i];
+      y[i]/=pivots[i];
+    }
+    const u=vector(F.length);
+    for (let i=A.length-1;i>=0;i--) {
+      for (const [j,l] of A[i]) y[i]-=l*y[j];
+      u[free[i]]=y[i]/d[i];
+    }
+    return {u,minPivot:free.length?minPivot:null,fill};
+  };
+}
+
+const triples = a=>Array.from({length:a.length/3},(_,i)=>Array.from(a.slice(3*i,3*i+3)));
+/** @param {Model} model @param {number} scale */
+function solve(model, scale=1) {
+  check(finite(scale) && Math.abs(scale)<=1e6,'Invalid load multiplier');
+  const system=assemble(model);
+  const {K,F,free,elements}=system;
+  F.forEach((x,i)=>F[i]=x*scale);
+  const {u,minPivot,fill}=factorSolve(system);
+  const r=vector(F.length);
+  K.forEach((row,i)=>{
+    r[i]=-F[i];
+    for (const [j,v] of row) r[i]+=v*u[j];
+  });
+  const residual=norm(free.map(i=>r[i]));
+  check(finite(residual) && residual<=1e-7*Math.max(norm(F),1e-12),
+    'Large residual. Check conditioning, geometry and units.');
+  free.forEach(i=>r[i]=0);
+  const members=elements.map(({b,dof,length,mat})=>{
+    const strain=dot(b,dof.map(i=>u[i]))/length;
+    const stress=mat.E*strain;
+    const force=stress*mat.area;
+    const fos=stress===0?null:mat.yield/Math.abs(stress);
+    check([strain,stress,force,fos??0].every(finite),'Numerical range exceeded');
+    return {length,strain,stress,force,fos};
+  });
+  const balance=[0,0,0], moment=[0,0,0];
+  model.nodes.forEach((x,i)=>{
+    const f=x.map((_,k)=>F[3*i+k]+r[3*i+k]);
+    for (let k=0;k<3;k++) {
+      const a=(k+1)%3,b=(k+2)%3;
+      balance[k]+=f[k];
+      moment[k]+=x[a]*f[b]-x[b]*f[a];
+    }
+  });
+  const displacement=triples(u), reaction=triples(r);
+  const energy=dot(u,F)/2;
+  check([...r,...u,...balance,...moment,energy].every(finite),'Nonfinite result');
+  return {displacement,reaction,applied:triples(F),members,energy,balance,moment,residual,
+    freeDOF:free.length,minPivot,fill,nnz:K.reduce((n,row)=>n+row.size,0)};
+}
+
+function csv(result) {
+  const rows=[['member','length_m','strain','stress_Pa','axial_N','yield_ratio']];
+  result.members.forEach(({length,strain,stress,force,fos},i)=>rows.push([i,length,strain,stress,force,fos]));
+  return rows.map(a=>a.join(',')).join('\r\n')+'\r\n';
+}
+function nodeCSV(result) {
+  const rows=[['node','ux_m','uy_m','uz_m','Rx_N','Ry_N','Rz_N','Fx_N','Fy_N','Fz_N']];
+  result.displacement.forEach((u,i)=>rows.push([i,...u,...result.reaction[i],...result.applied[i]]));
+  return rows.map(a=>a.join(',')).join('\r\n')+'\r\n';
+}
+
+
+
+function requireInput(ok,message){
+  if(!ok) throw new RangeError(message);
+}
+const valid=x=>Number.isFinite(x)&&Math.abs(x)<=1e9;
+const list=(a,n)=>Array.isArray(a)&&a.length>0&&a.length<=n&&new Set(a).size===a.length;
+
+/** @param {import('./solver.js').Model} model
+ * @param {{sites:number[], faults:number[], loss:number[], count:number}} spec */
+function catalogue(model,{sites,faults,loss,count}){
+  const base=solve(model);
+  const ids=a=>a.every(i=>Number.isInteger(i)&&i>=0&&i<model.bars.length);
+  requireInput(list(sites,16)&&ids(sites)&&list(faults,8)&&ids(faults),'Invalid member list');
+  requireInput(list(loss,3)&&loss.every(x=>Number.isFinite(x)&&x>0&&x<1),'Invalid stiffness loss');
+  const states=[];
+  function add(id,fraction,result){
+    const values=sites.map(i=>1e6*(result.members[i].strain-base.members[i].strain));
+    requireInput(values.every(valid),'Strain outside numerical domain');
+    states.push({id,fraction,values,residual:result.residual});
+  }
+  add(null,0,base);
+  for(const id of faults) for(const fraction of loss){
+    const copy=structuredClone(model),bar=copy.bars[id],mat=copy.materials[bar[2]];
+    bar[2]=copy.materials.push({...mat,E:mat.E*(1-fraction)})-1;
+    add(id,fraction,solve(copy));
+  }
+  const pairs=[];
+  states.forEach((a,i)=>states.slice(0,i).forEach((b,j)=>{
+    if(a.id!==b.id) pairs.push({i,j,d:a.values.map((v,k)=>v-b.values[k])});
+  }));
+  return {sites,states,pairs,count};
+}
+
+/** Two smallest and two largest values, including ties. */
+function bound(d,set,robust=true){
+  let lo=Infinity,lo2=Infinity,hi=-Infinity,hi2=-Infinity,l,h;
+  for(const k of set){
+    const v=d[k];
+    if(v<lo){lo2=lo;lo=v;l=k;} else if(v<lo2)lo2=v;
+    if(v>hi){hi2=hi;hi=v;h=k;} else if(v>hi2)hi2=v;
+  }
+  if(!robust)return {radius:(hi-lo)/4,drop:null};
+  return hi-lo2<=hi2-lo?{radius:(hi-lo2)/4,drop:l}:{radius:(hi2-lo)/4,drop:h};
+}
+
+function worst(pairs,set,robust=true){
+  let best={radius:Infinity};
+  for(const {i,j,d} of pairs){
+    const b=bound(d,set,robust);
+    if(b.radius<best.radius)best={...b,i,j};
+  }
+  return best;
+}
+
+// Transitive nanomicrostrain ranking avoids solver-order tie reversals.
+function better(x,y,a,b){
+  const rank=v=>Math.round(v.radius*1e9);
+  return rank(x)>rank(a)||(rank(x)===rank(a)&&rank(y)>rank(b));
+}
+
+function plan(cat,count=cat.count){
+  const {sites,pairs}=cat;
+  requireInput(Number.isInteger(count)&&count>=3&&count<=sites.length,'Choose 3 to '+sites.length+' gauges');
+  let layouts=0,optimal,nominal;
+  const set=[];
+  function visit(start){
+    if(set.length===count){
+      layouts++;
+      const failed=worst(pairs,set),intact=worst(pairs,set,false);
+      if(!optimal||better(failed,intact,optimal.failed,optimal.intact))
+        optimal={set:[...set],failed,intact};
+      if(!nominal||better(intact,failed,nominal.intact,nominal.failed))
+        nominal={set:[...set],failed,intact};
+      return;
+    }
+    for(let i=start;i<=sites.length-count+set.length;i++){
+      set.push(i);visit(i+1);set.pop();
+    }
+  }
+  visit(0);
+  return {layouts,optimal,nominal};
+}
+
+/** Return all compatible catalogue states for active site indices. */
+function diagnose(cat,active,y,noise){
+  requireInput(list(active,cat.sites.length)&&active.every(k=>Number.isInteger(k)&&k>=0&&k<cat.sites.length)
+    &&Array.isArray(y)&&y.length===active.length&&y.every(valid)&&valid(noise)&&noise>=0,'Invalid readings');
+  const result=[];
+  cat.states.forEach(({values},i)=>{
+    const r=active.map((k,t)=>y[t]-values[k]);
+    const low=Math.max(...r)-noise,high=Math.min(...r)+noise;
+    const tol=32*Number.EPSILON*Math.max(1,noise,...y.map(Math.abs),...r.map(Math.abs));
+    if(low<=high+tol)result.push({i,offset:(low+high)/2});
+  });
+  return result;
+}
+
+function witness(cat,layout,drop=layout.failed.drop){
+  requireInput(drop===null||layout.set.includes(drop),'Unknown dropout');
+  const active=layout.set.filter(k=>k!==drop);
+  const {i,j,radius}=worst(cat.pairs,active,false);
+  const a=active.map(k=>cat.states[i].values[k]),b=active.map(k=>cat.states[j].values[k]);
+  const delta=a.map((x,k)=>x-b[k]);
+  const shift=(Math.max(...delta)+Math.min(...delta))/2;
+  const y=a.map((x,k)=>(x+b[k]+shift)/2);
+  return {active,drop,i,j,radius,shift,a,b,y,possible:diagnose(cat,active,y,radius)};
+}
+
+const el=id=>document.getElementById(id);
+const fmt=x=>x.toFixed(4);
+let cat,design,report;
+function draw(layout,drop){
+  const xy=bridge.nodes.map(([x,y,z])=>[63+49*x+36*y,217-53*z-31*y-6*x]);
+  const selected=layout.set.map(i=>cat.sites[i]);
+  const lines=[],labels=[];
+  bridge.bars.forEach(([a,b],i)=>{
+    const [x,y]=xy[a],[u,v]=xy[b],k=cat.sites.indexOf(i);
+    const on=selected.includes(i),lost=k===drop,color=lost?'#ffab68':on?'#62efcc':'#597185';
+    const line='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+color+'" stroke-width="'+(on?5:1.3)+'"/>';
+    if(on)labels.push(line);else lines.push(line);
+    if(k<0)return;
+    const X=(x+u)/2,Y=(y+v)/2;
+    labels.push('<g transform="translate('+X+' '+Y+')"><title>Member '+i+'</title><circle r="'+(on?17:5)+'" fill="#10293b" stroke="'+(on?color:'#bbccda')+'" stroke-width="2"/>'+
+      (on?'<text fill="'+color+'" font-size="16" font-weight="700" y="5" text-anchor="middle">'+(lost?'×':i)+'</text>':'')+'</g>');
+  });
+  el('map').innerHTML=lines.join('')+labels.join('');
+}
+function render(reset=false){
+  const layout=design[el('mode').value];
+  if(reset){
+    el('drop').replaceChildren(new Option('None','none'),...layout.set.map(k=>
+      new Option('M'+cat.sites[k]+(k===layout.failed.drop?' · worst':''),String(k))));
+    el('drop').value=String(layout.failed.drop);
+  }
+  const drop=el('drop').value==='none'?null:Number(el('drop').value);
+  const w=witness(cat,layout,drop),noise=Number(el('noise').value);
+  report={spec:{...study,count:layout.set.length},sites:cat.sites,states:cat.states,design,
+    mode:el('mode').value,noise,replay:w};
+  el('num').value=layout.set.length;
+  el('eps').value=noise.toFixed(2)+' µε';
+  el('message').className=noise<w.radius?'':'warn';
+  el('message').textContent=(noise<w.radius?'Distinct locations':'Ambiguity possible')+
+    ' at ±'+noise.toFixed(2)+' µε · Selected outage threshold '+fmt(w.radius)+' µε';
+  el('layout').textContent=layout.set.map(k=>'M'+cat.sites[k]).join('  ·  ');
+  draw(layout,drop);
+  const a=design.optimal.failed.radius,b=design.nominal.failed.radius;
+  el('chart').innerHTML=[['Allow one failure',a],['Optimize intact',b]].map(([name,v])=>
+    name+'<strong>'+fmt(v)+'</strong><i><div style="width:'+100*v/Math.max(a,b)+'%"></div></i>').join('');
+  el('summary').textContent='Selected design with every gauge active: '+fmt(layout.intact.radius)+' µε. Higher thresholds resist more noise.';
+  el('work').textContent=design.layouts.toLocaleString('en-US')+' layouts × '+cat.pairs.length+' cross-location pairs. One known dropout at a time.';
+  const label=i=>cat.states[i].id===null?'Healthy':'M'+cat.states[i].id+' · '+100*cat.states[i].fraction+'% loss';
+  el('pair').textContent='A: '+label(w.i)+'   /   B: '+label(w.j);
+  el('help').textContent='At the threshold, both states explain the same readings. Add '+fmt(w.shift)+' µε to every B channel. The midpoint needs equal absolute error under either explanation. Values rounded for display.';
+  el('rows').innerHTML=w.active.map((k,t)=>'<tr><td>M'+cat.sites[k]+'</td>'+
+    [w.a[t],w.b[t]+w.shift,w.y[t],Math.abs(w.a[t]-w.y[t])].map(x=>'<td>'+fmt(x)+'</td>').join('')+'</tr>').join('');
+}
+function update(replan,reset){
+  try{
+    if(replan)design=plan(cat,Number(el('count').value));
+    render(reset);el('save').disabled=false;
+  }catch(e){el('message').textContent=e.message;el('save').disabled=true;}
+}
+el('save').onclick=()=>{
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+  link.download='gauge-study.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+el('count').oninput=()=>update(true,true);
+el('mode').onchange=()=>update(false,true);
+el('drop').onchange=el('noise').oninput=()=>update(false,false);
+cat=catalogue(bridge,study);update(true,true);
+</script></html>
